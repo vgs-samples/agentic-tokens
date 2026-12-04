@@ -20,7 +20,6 @@ export function EuropeSandbox({ config, selectedCard, onSelectCard }: { config: 
   const [verificationCurrency, setVerificationCurrency] = useState("978");
   const [verificationMerchant, setVerificationMerchant] = useState<string>(EUROPE_AGENT.name);
   const [verificationUrl, setVerificationUrl] = useState<string>(EUROPE_AGENT.url);
-  const [verificationMode, setVerificationMode] = useState("stored-passkey");
   const [threeDsPresentation, setThreeDsPresentation] = useState<"popup" | "iframe">("iframe");
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState("idle");
@@ -33,7 +32,7 @@ export function EuropeSandbox({ config, selectedCard, onSelectCard }: { config: 
   const container = useRef<HTMLDivElement>(null);
   const session = useRef<PreparationSession | null>(null);
   const attempt = useRef(0);
-  const context = JSON.stringify([cardId, enrollment?.tokenId, consumerEmail, verificationAmount, verificationCurrency, verificationMerchant, verificationUrl, verificationMode, threeDsPresentation]);
+  const context = JSON.stringify([cardId, enrollment?.tokenId, consumerEmail, verificationAmount, verificationCurrency, verificationMerchant, verificationUrl, threeDsPresentation]);
   const currentContext = useRef(context);
   useEffect(() => { currentContext.current = context; }, [context]);
   useEffect(() => () => { attempt.current += 1; session.current?.destroy(); }, []);
@@ -82,7 +81,6 @@ export function EuropeSandbox({ config, selectedCard, onSelectCard }: { config: 
       const result = await removeEuropeDeviceBinding(enrollment.tokenId, deviceId);
       if (currentAttempt !== attempt.current) return;
       if (result === "APPROVED") {
-        setVerificationMode("new-binding");
         setMessage("Visa device binding removed. Check the passkey again to start a new binding attempt. Visa selects whether 3DS is required.");
         setBindingMessage("APPROVED — Visa removed the device binding. The passkey remains in your device's password manager.");
         goToStep(3);
@@ -113,7 +111,7 @@ export function EuropeSandbox({ config, selectedCard, onSelectCard }: { config: 
       const { VgsAgenticAuth } = await import("../vgs-agentic-auth.js");
       if (currentAttempt !== attempt.current || !container.current) return;
       const prepared = await prepareSandboxCard(enrollment, consumerEmail.trim(), config, window.location.origin,
-        container.current, accessToken, (options) => new VgsAgenticAuth(options), () => currentContext.current, verification, verificationMode === "new-binding", true, threeDsPresentation);
+        container.current, accessToken, (options) => new VgsAgenticAuth(options), () => currentContext.current, verification, threeDsPresentation);
       if (currentAttempt !== attempt.current) { prepared.destroy(); return; }
       const state = prepared.preparationState ?? "unsupported_context";
       setPhase(state);

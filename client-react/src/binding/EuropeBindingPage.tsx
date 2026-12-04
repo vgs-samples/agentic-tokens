@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchAccessToken, fetchConfig } from "../api";
+import { fetchAccessToken, fetchConfig, selectDemoProfile } from "../api";
 import { sandboxVerificationContext } from "../europe-sandbox";
 import { Button } from "../components/ui";
 import type { PreparationSession } from "../preparation";
@@ -40,6 +40,7 @@ export function EuropeBindingPage() {
         throw new Error('The payment request is incomplete. Return to the agent to obtain a valid request.');
       }
       const verification = sandboxVerificationContext(amount, currencyCode, params.get("merchant_name") ?? "", params.get("merchant_url") ?? "");
+      selectDemoProfile("eu");
       const config = await fetchConfig();
       const callbackUrl = config.visaEuCallbackUrl;
       if (!callbackUrl) throw new Error('The verification callback is not configured.');
@@ -49,7 +50,7 @@ export function EuropeBindingPage() {
       const flow = new VgsAgenticAuth({
         tokenId, consumerEmail, accessToken, clientRefId: crypto.randomUUID(),
         environment: config.visaEnvironment ?? 'sandbox',
-        preparationMode: 'vic-v2-europe', callbackUrl, threeDsPresentation: 'iframe',
+        callbackUrl, threeDsPresentation: 'iframe',
         checkoutContext: window.location.href, getCheckoutContext: () => window.location.href,
         authenticationAmount: verification.amount, currencyCode: verification.currencyCode, merchantName: verification.merchantName, merchantUrl: verification.merchantUrl,
       });

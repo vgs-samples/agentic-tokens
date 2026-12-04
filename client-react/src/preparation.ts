@@ -26,9 +26,6 @@ interface PreparationOptions {
   accessToken: string;
   clientRefId: string;
   timeout?: number;
-  preparationMode: string;
-  startDeviceBinding?: boolean;
-  registrationOnly?: boolean;
   threeDsPresentation?: "popup" | "iframe";
   callbackUrl: string;
   checkoutContext: string;

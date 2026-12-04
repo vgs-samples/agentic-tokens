@@ -45,7 +45,7 @@ export function EuropeInstructionCancellation({ config, cardId, enrollment, cons
       const prepared = await prepareSandboxCard(enrollment, consumerEmail, config, window.location.origin,
         container.current, accessToken, (options) => new VgsAgenticAuth(options), () => currentContext.current,
         { amount: purchase.amount, currencyCode: purchase.currencyCode, merchantName: purchase.merchantName, merchantUrl: purchase.merchantUrl },
-        false, false, threeDsPresentation);
+        threeDsPresentation);
       if (attempt !== generation.current) { prepared.destroy(); return; }
       session.current = prepared;
       setPhase(prepared.preparationState ?? "unsupported_context");

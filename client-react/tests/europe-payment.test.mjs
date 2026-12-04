@@ -8,10 +8,10 @@ const payment = [{ verificationEntity: "10", verificationMethod: "23", methodRes
   identifier: "synthetic-id", dfpSessionId: "synthetic-dfp", fidoAssertionData: { code: "synthetic-payment" },
 } }];
 
-test("registration-only completion advances to purchase creation without PAYMENT evidence", async () => {
+test("registration completion requires separate PAYMENT authentication", async () => {
   const result = await continueEuropeSession({ preparationState: "registration_ready", destroy() {},
-    async authenticate() { return { status: "registration_complete" }; } });
-  assert.deepEqual(result, { phase: "prepared" });
+    async authenticate() { return { status: "awaiting_payment" }; } });
+  assert.deepEqual(result, { phase: "awaiting_payment" });
   assert.equal(Object.hasOwn(result, "evidence"), false);
 });
 

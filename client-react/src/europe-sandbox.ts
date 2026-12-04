@@ -78,7 +78,7 @@ export function sandboxVerificationContext(amount: string, currencyCode: string,
 export async function prepareSandboxCard(
   enrollment: EuropeEnrollment, consumerEmail: string, config: AppConfig, origin: string,
   container: HTMLElement, accessToken: string, createFlow: FlowFactory, getCheckoutContext: () => string,
-  verification: VerificationContext, startDeviceBinding = false, registrationOnly = false, threeDsPresentation: "popup" | "iframe" = "iframe",
+  verification: VerificationContext, threeDsPresentation: "popup" | "iframe" = "iframe",
 ): Promise<PreparationSession> {
   const callbackUrl = sandboxCallbackUrl(config, origin);
   const verified = sandboxVerificationContext(verification.amount, verification.currencyCode, verification.merchantName, verification.merchantUrl);
@@ -89,9 +89,6 @@ export async function prepareSandboxCard(
     accessToken,
     clientRefId: crypto.randomUUID(),
     timeout: 180_000,
-    preparationMode: "vic-v2-europe",
-    startDeviceBinding,
-    registrationOnly,
     threeDsPresentation,
     callbackUrl,
     checkoutContext: getCheckoutContext(),

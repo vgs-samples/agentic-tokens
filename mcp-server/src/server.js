@@ -1533,7 +1533,7 @@ async function apiFetch(ctx, path, { method = "GET", body, allow404 = false } = 
   try {
     response = await ctx.fetchImpl(url, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(ctx.visaFlow === "v2" ? { "X-Demo-Profile": "eu" } : {}) },
       ...(body ? { body: JSON.stringify(sanitizeSurrogates(body)) } : {}),
     });
   } catch (err) {

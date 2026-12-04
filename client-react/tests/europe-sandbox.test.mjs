@@ -68,7 +68,7 @@ test("provider preparation obtains fresh sandbox browser context without purchas
   }
   assert.equal(calls[0].tokenId, "sandbox-token");
   assert.equal(calls[0].environment, "sandbox");
-  assert.equal(calls[0].preparationMode, "vic-v2-europe");
+  assert.equal(Object.hasOwn(calls[0], "preparationMode"), false);
   assert.equal(calls[0].threeDsPresentation, "iframe");
   assert.equal(calls[0].merchantUrl, verification.merchantUrl);
   assert.equal(calls[0].authenticationAmount, verification.amount);
@@ -108,29 +108,18 @@ test("verification requires explicit amount and merchant context before browser 
   for (const values of [["", "978", "Shop", origin], ["12345678", "978", "Shop", origin], ["5", "EUR", "Shop", origin], ["5", "978", "", origin], ["5", "978", "Shop", "https://user:secret@shop.example"], ["5", "978", "Shop", "http://shop.example"]]) assert.throws(() => sandboxVerificationContext(...values));
 });
 
-test("explicit new binding is optional and starts a fresh session", async () => {
-  for (const requested of [false, true]) {
+test("server-selected verification preserves merchant context and presentation", async () => {
+  for (const presentation of [undefined, "iframe", "popup"]) {
     let received;
     await prepareSandboxCard({ tokenId: "token" }, "buyer@example.test", config, origin,
-      {}, "access-token", (options) => { received = options; return { async startSession() { return { destroy() {} }; } }; },
-      () => "context", verification, requested);
-    assert.equal(received.startDeviceBinding, requested);
-  }
-});
-
-test("registration-only preparation preserves merchant context and supports iframe or popup", async () => {
-  for (const registrationOnly of [false, true]) {
-    for (const presentation of [undefined, "iframe", "popup"]) {
-      let received;
-      await prepareSandboxCard({ tokenId: "token" }, "buyer@example.test", config, origin,
-        {}, "access-token", (options) => { received = options; return { async startSession() { return { destroy() {} }; } }; },
-        () => "context", verification, true, registrationOnly, presentation);
-      assert.equal(received.registrationOnly, registrationOnly);
-      assert.equal(received.startDeviceBinding, true);
-      assert.equal(received.threeDsPresentation, presentation ?? "iframe");
-      assert.equal(received.merchantName, verification.merchantName);
-      assert.equal(received.merchantUrl, verification.merchantUrl);
+      {}, "access-token", options => { received = options; return { async startSession() { return { destroy() {} }; } }; },
+      () => "context", verification, presentation);
+    for (const key of ["preparationMode", "preparation", "registrationOnly", "startDeviceBinding"]) {
+      assert.equal(Object.hasOwn(received, key), false);
     }
+    assert.equal(received.threeDsPresentation, presentation ?? "iframe");
+    assert.equal(received.merchantName, verification.merchantName);
+    assert.equal(received.merchantUrl, verification.merchantUrl);
   }
 });
 

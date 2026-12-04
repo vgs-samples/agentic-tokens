@@ -138,7 +138,7 @@ async function acquireCard(ctx, args, pr, flow) {
   }
   flow.status = "waiting_for_card";
   const url = new URL("/collect.html", ctx.appBaseUrl);
-  url.search = new URLSearchParams({ sessionId: id, buyer_id: flow.buyerId });
+  url.search = new URLSearchParams({ sessionId: id, buyer_id: flow.buyerId, flow: "visa-v2-europe" });
   flow.collect = { sessionId: id, url: url.href, opened: ctx.openBrowser(url.href) };
   return false;
 }
@@ -178,8 +178,8 @@ async function acquireEvidence(ctx, args, pr, flow) {
   url.search = new URLSearchParams({ sessionId: id, buyer_id: flow.buyerId, cardId: flow.cardId,
     tokenId: flow.tokenId, amount: String(pr.amount), currency: pr.currency,
     currency_code: { USD: "840", EUR: "978", GBP: "826" }[pr.currency] || pr.currency,
-    merchant_name: "Vellum", consumer_email: args.consumerEmail || ctx.defaultConsumerEmail,
-    environment: ctx.defaultEnvironment, preparationMode: "vic-v2-europe" });
+    merchant_name: "Vellum", merchant_url: flow.merchantUrl, consumer_email: args.consumerEmail || ctx.defaultConsumerEmail,
+    environment: ctx.defaultEnvironment, flow: "visa-v2-europe" });
   flow.status = "waiting_for_authentication";
   flow.binding = { sessionId: id, url: url.href, opened: ctx.openBrowser(url.href) };
   return null;

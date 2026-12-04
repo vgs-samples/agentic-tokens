@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createMcpServer } from "../src/server.js";
 import { authorizeV2Payment, v2InstructionOperation, validateV2Config } from "../src/v2-payments.js";
 
 const evidence = [{ verificationEntity: "10", verificationMethod: "23", methodResults: {
@@ -315,3 +318,58 @@ test("real MCP exposes exact sealing scope before requesting agent inputs", asyn
   assert.equal(laterConfirmed.status, "completed");
   assert.equal(f.calls.filter(c => c.path.startsWith("/cryptograms?")).length, 2);
 });
+
+
+test("EU browser handoff keeps the selected merchant, purchase, and consumer scope", async () => {
+  const f = fixture();
+  f.sessions.clear();
+  const result = await authorizeV2Payment({ paymentRequestId: "first", cardId: "card", consumerEmail: "selected@example.test" }, f.ctx);
+  assert.equal(result.status, "waiting_for_authentication");
+  const url = new URL(result.binding.url);
+  assert.equal(url.pathname, "/binding.html");
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    sessionId: "binding-first", buyer_id: "buyer", cardId: "card", tokenId: "saved-token",
+    amount: "5", currency: "EUR", currency_code: "978", merchant_name: "Vellum",
+    merchant_url: f.ctx.appBaseUrl, consumer_email: "selected@example.test", environment: "local", flow: "visa-v2-europe",
+  });
+  assert.equal(f.calls.some(c => c.path.startsWith("/cryptograms")), false);
+});
+
+test("EU card collection starts in the same demo profile as verification", async () => {
+  const f = fixture();
+  f.sessions.clear();
+  const result = await authorizeV2Payment({ paymentRequestId: "first" }, f.ctx);
+  assert.equal(result.status, "waiting_for_card");
+  const url = new URL(result.collect.url);
+  assert.equal(url.pathname, "/collect.html");
+  assert.equal(url.searchParams.get("flow"), "visa-v2-europe");
+  assert.equal(url.searchParams.get("buyer_id"), "buyer");
+  assert.equal(f.calls.some(c => c.path.includes("/agentic-tokens")), false);
+});
+
+
+for (const visaFlow of ["v1", "v2"]) {
+  test(`MCP ${visaFlow} requests preserve their demo credential profile`, async () => {
+    const calls = [];
+    const server = createMcpServer({ apiBaseUrl: "https://demo.test/api", visaFlow, visaAgent: "synthetic-eu-agent",
+      requestStore: {}, fetchImpl: async (url, options) => {
+        calls.push({ url, headers: options.headers });
+        return Response.json({ subscription: null });
+      } });
+    const client = new Client({ name: "profile-regression", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const result = await client.callTool({ name: "wallet_status", arguments: { buyerId: "buyer" } });
+      assert.equal(result.isError, false);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, "https://demo.test/api/subscriptions/buyer");
+      assert.deepEqual(calls[0].headers, { "Content-Type": "application/json",
+        ...(visaFlow === "v2" ? { "X-Demo-Profile": "eu" } : {}) });
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+}

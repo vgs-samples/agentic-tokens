@@ -2,6 +2,13 @@
 
 Use a sandbox vault configured for the Visa v2 Europe flow.
 The demo uses the credentials from `.env` and collects card details with VGS Collect.
+Use an API version that includes [Maranui PR #782](https://github.com/verygoodsecurity/maranui/pull/782).
+The API operator must enable `visa_eu_browser_flow: true` for the dedicated EU tenant.
+Keep this setting disabled for existing non-EU tenants.
+
+The demo uses the existing SDK constructor and follows the API response.
+Do not send a preparation selector in SDK initialization or API requests.
+Registration and PAYMENT authentication remain separate steps.
 
 ## Configuration
 
@@ -50,7 +57,8 @@ VGS_EU_VAULT_ID=your_eu_vault_id
 ```
 
 Set `VGS_EU_API_URL` or `VGS_EU_VAULT_ENV` if they differ from the default settings.
-Other card selections continue to use the default credentials.
+Visa v2 MCP requests and their browser pages use the EU credentials.
+Other card selections and the default MCP flow continue to use the default credentials.
 
 ## MCP payments
 

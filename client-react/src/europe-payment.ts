@@ -100,8 +100,6 @@ export async function continueEuropeSession(session: PreparationSession) {
   if (!["web_challenge_pending", "registration_ready", "authentication_ready", "awaiting_payment"].includes(phase ?? "")
     || !session.authenticate) throw new Error("Visa has not returned a supported verification action.");
   const result = await session.authenticate();
-  if (phase === "registration_ready" && result && typeof result === "object" && "status" in result
-    && result.status === "registration_complete") return { phase: "prepared" };
   if (Array.isArray(result) && ["authentication_ready", "awaiting_payment"].includes(phase!)) {
     return { phase: "complete", evidence: requirePaymentEvidence(result) };
   }
