@@ -35,8 +35,9 @@ export function EuropeBindingPage() {
     setBusy(true);
     try {
       const consumerEmail = params.get('consumer_email');
+      const clientRefId = params.get('client_ref_id');
       const currencyCode = params.get('currency_code');
-      if (!sessionId || !cardId || !tokenId || !buyerId || !amount || !currency || !currencyCode || !consumerEmail) {
+      if (!sessionId || !cardId || !tokenId || !buyerId || !amount || !currency || !currencyCode || !consumerEmail || !clientRefId) {
         throw new Error('The payment request is incomplete. Return to the agent to obtain a valid request.');
       }
       const verification = sandboxVerificationContext(amount, currencyCode, params.get("merchant_name") ?? "", params.get("merchant_url") ?? "");
@@ -48,7 +49,7 @@ export function EuropeBindingPage() {
       const { VgsAgenticAuth } = await import('../vgs-agentic-auth.js');
       if (currentAttempt !== attempt.current || !container.current) return;
       const flow = new VgsAgenticAuth({
-        tokenId, consumerEmail, accessToken, clientRefId: crypto.randomUUID(),
+        tokenId, consumerEmail, accessToken, clientRefId,
         environment: config.visaEnvironment ?? 'sandbox',
         callbackUrl, threeDsPresentation: 'iframe',
         checkoutContext: window.location.href, getCheckoutContext: () => window.location.href,

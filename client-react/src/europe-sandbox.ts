@@ -3,6 +3,7 @@ import { visaProvisioningStatus, type FlowFactory, type PreparationSession, type
 
 export interface EuropeEnrollment {
   tokenId: string;
+  clientRefId: string;
   provisioningStatus: string | null;
   cardholderVerification: string | null;
   consumerId?: string;
@@ -26,16 +27,18 @@ export function sandboxCallbackUrl(config: AppConfig, origin: string): string {
 
 export async function enrollEuropeCard(cardId: string, consumerEmail: string): Promise<EuropeEnrollment> {
   const response = await apiResponse<{
-    data?: { id?: string; attributes?: { consumer_id?: string; device_id?: string; cardholder_verification?: string; provision?: VisaProvision; enrollment?: unknown } };
+    data?: { id?: string; attributes?: { client_ref_id?: string; consumer_id?: string; device_id?: string; cardholder_verification?: string; provision?: VisaProvision; enrollment?: unknown } };
   }>("POST", `/cards/${encodeURIComponent(cardId)}/agentic-tokens`, {
     data: { type: "agentic_tokens", attributes: { consumer_email: consumerEmail } },
   });
-  if (!response.ok || !response.body?.data?.id) {
+  const clientRefId = response.body?.data?.attributes?.client_ref_id;
+  if (!response.ok || !response.body?.data?.id || !clientRefId) {
     throw new Error(`Visa v2 enrollment failed (HTTP ${response.status}). Check the sandbox card and vault configuration.`);
   }
   const { id, attributes } = response.body.data;
   return {
     tokenId: id,
+    clientRefId,
     provisioningStatus: visaProvisioningStatus(attributes?.provision),
     cardholderVerification: attributes?.cardholder_verification ?? null,
     ...(attributes?.consumer_id ? { consumerId: attributes.consumer_id } : {}),
@@ -87,7 +90,7 @@ export async function prepareSandboxCard(
     environment: config.visaEnvironment ?? "sandbox",
     consumerEmail,
     accessToken,
-    clientRefId: crypto.randomUUID(),
+    clientRefId: enrollment.clientRefId,
     timeout: 180_000,
     threeDsPresentation,
     callbackUrl,

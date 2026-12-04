@@ -12,7 +12,7 @@ const otp = { method: "OTPSMS", identifier: "sms" };
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 function harness(attrs, { browserOrigin = "https://localhost:4200", providerOrigin = origin, navigatorLanguage = "en-US", invalidMessages = false,
-  sessionResult = "COMPLETE", sessionRequestID = "attempt", sessionSetupMs = 0, dropType, responses, apiFailure, browserData = { browserLanguage: "en" }, popupBlocked = false, popupFailure, paymentAssurance = { identifier: "id", fidoBlob: "synthetic-payment" }, sessionContext = { secureToken: "synthetic-session" } } = {}) {
+  readyID = "attempt", sessionResult = "COMPLETE", sessionRequestID = "attempt", sessionSetupMs = 0, dropType, responses, apiFailure, browserData = { browserLanguage: "en" }, popupBlocked = false, popupFailure, paymentAssurance = { identifier: "id", fidoBlob: "synthetic-payment" }, sessionContext = { secureToken: "synthetic-session" } } = {}) {
   const listeners = new Set();
   const commands = [];
   const requests = [];
@@ -62,7 +62,7 @@ function harness(attrs, { browserOrigin = "https://localhost:4200", providerOrig
   const container = {
     appendChild(frame) {
       frames.push(frame);
-      queueMicrotask(() => emit(frame, "AUTH_READY"));
+      queueMicrotask(() => emit(frame, "AUTH_READY", { requestID: readyID }));
     },
   };
   const document = {
@@ -130,7 +130,7 @@ function harness(attrs, { browserOrigin = "https://localhost:4200", providerOrig
       serverEurope = europe;
       const purchase = europe ? { authenticationAmount: "12.34", currencyCode: "978", merchantName: "Example",
         merchantUrl: "https://merchant.example" } : {};
-      return new context.SDK({ ...defaults, ...purchase, ...options });
+      return new context.SDK({ ...defaults, ...purchase, clientRefId: europe ? "56475345-abcd-8123-9123-123456789abc" : "reference", ...options });
     }, frames, popups, commands, requests, listeners, timers,
     callback, advanceTime: (ms) => { now += ms; }, changeCheckout: (value) => { checkout = value; },
     continuation: { checkoutContext: checkout, getCheckoutContext: () => checkout, callbackUrl: "https://localhost:9445/visa-3ds-callback/" },
@@ -153,7 +153,7 @@ for (const attributes of [{ status: "CHALLENGE" }, { result: "CHALLENGE" }]) {
     assert.match(h.requests[0].url, /selected-token\/device-attestations$/);
     assert.deepEqual(h.requests[0].body.data.attributes, {
       browserData: { browserLanguage: "en" }, sessionContext: { secureToken: "synthetic-session" },
-      client_ref_id: "reference", consumer_email: "synthetic@example.test",
+      client_ref_id: "56475345-abcd-8123-9123-123456789abc", consumer_email: "synthetic@example.test",
       auth_type: "AUTHENTICATE", reason_code: "PAYMENT", consumer_locale: "en_US",
       authentication_amount: "12.34", currency_code: "978", merchant_name: "Example", merchant_url: "https://merchant.example",
     });
@@ -260,7 +260,7 @@ test("legacy passkey flow keeps default purchase inputs and returns assurance da
   assert.equal(h.requests[0].body.data.attributes.preparation, undefined);
   assert.equal(h.requests[0].body.data.attributes.authentication_amount, "100");
   assert.equal(h.requests[0].body.data.attributes.currency_code, "840");
-  assert.equal(h.commands[0].client.id, new URL(h.frames[0].src).searchParams.get("apiKey"));
+  assert.equal(Object.hasOwn(h.commands[0], "client"), false);
   assert.equal(h.frames[0].allow, "publickey-credentials-get *; publickey-credentials-create *");
   const assurance = await session.authenticate();
   assert.equal(assurance[0].methodResults.fidoAssertionData.code, "synthetic-evidence");
@@ -1413,5 +1413,22 @@ test("EU sessions still require an echoed request ID before a ceremony", async (
   const h = harness({ authenticationContext: paymentContext }, { sessionRequestID: null });
   await assert.rejects(h.create().startSession(), /Incomplete browser session context/);
   assert.equal(h.commands.some(command => command.type === "AUTHENTICATE"), false);
+  assert.equal(h.frames[0].removed, true);
+});
+
+for (const reply of [{ readyID: null }, { readyID: 42 }, { sessionRequestID: "different" }, { sessionResult: "INCOMPLETE" }]) {
+  test(`existing Visa setup accepts main's session reply ${JSON.stringify(reply)}`, async () => {
+    const h = harness({ authenticationContext: { action: "AUTHENTICATE" } }, reply);
+    const session = await h.create({ serverEurope: false }).startSession();
+    assert.equal(Object.hasOwn(h.commands[0], "client"), false);
+    assert.equal(h.requests.length, 1);
+    session.destroy();
+  });
+}
+
+test("EU attestation requires the reference from enrollment", async () => {
+  const h = harness({ authenticationContext: paymentContext });
+  await assert.rejects(h.create({ clientRefId: "caller-reference" }).startSession(), /clientRefId returned by EU enrollment/);
+  assert.equal(Object.hasOwn(h.commands[0], "client"), false);
   assert.equal(h.frames[0].removed, true);
 });

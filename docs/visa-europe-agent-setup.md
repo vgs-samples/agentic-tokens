@@ -6,7 +6,7 @@ Use an API version that includes [Maranui PR #782](https://github.com/verygoodse
 The API operator must enable `visa_eu_browser_flow: true` for the dedicated EU tenant.
 Keep this setting disabled for existing non-EU tenants.
 
-The demo uses the existing SDK constructor and follows the API response.
+Save the enrollment response’s `client_ref_id` with the token. Pass it as `clientRefId` to the existing SDK constructor for each verification, including returning buyers.
 Do not send a preparation selector in SDK initialization or API requests.
 Registration and PAYMENT authentication remain separate steps.
 

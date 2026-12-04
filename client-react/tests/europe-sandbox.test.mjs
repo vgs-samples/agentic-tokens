@@ -32,14 +32,14 @@ test("Europe enrollment sends public inputs and exposes only identifiers and pro
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls.push({ url, body: JSON.parse(options.body) });
     return new Response(JSON.stringify({ data: { id: "sandbox-token", attributes: {
-      cardholder_verification: "passkey", provision: { tokenInfo: { tokenStatus: "INACTIVE" } }, opaque: "not-for-display",
+      client_ref_id: "enrollment-reference", cardholder_verification: "passkey", provision: { tokenInfo: { tokenStatus: "INACTIVE" } }, opaque: "not-for-display",
     } } }));
   });
   const result = await enrollEuropeCard("sandbox/card", "buyer@example.test");
   assert.deepEqual(calls, [{ url: "/api/cards/sandbox%2Fcard/agentic-tokens", body: {
     data: { type: "agentic_tokens", attributes: { consumer_email: "buyer@example.test" } },
   } }]);
-  assert.deepEqual(result, { tokenId: "sandbox-token", provisioningStatus: "INACTIVE", cardholderVerification: "passkey" });
+  assert.deepEqual(result, { tokenId: "sandbox-token", clientRefId: "enrollment-reference", provisioningStatus: "INACTIVE", cardholderVerification: "passkey" });
 });
 
 test("failed or malformed enrollment cannot advance and does not expose raw upstream details", async (t) => {
@@ -63,7 +63,7 @@ test("provider preparation obtains fresh sandbox browser context without purchas
   };
   const getCheckoutContext = () => "card:token:buyer";
   for (let index = 0; index < 2; index += 1) {
-    assert.equal(await prepareSandboxCard({ tokenId: "sandbox-token" }, "buyer@example.test", config, origin,
+    assert.equal(await prepareSandboxCard({ tokenId: "sandbox-token", clientRefId: "enrollment-reference" }, "buyer@example.test", config, origin,
       container, "access-token", factory, getCheckoutContext, verification), prepared);
   }
   assert.equal(calls[0].tokenId, "sandbox-token");
@@ -74,7 +74,7 @@ test("provider preparation obtains fresh sandbox browser context without purchas
   assert.equal(calls[0].authenticationAmount, verification.amount);
   assert.equal(calls[0].callbackUrl, origin + "/visa-3ds-callback.html");
   assert.equal(calls[0].getCheckoutContext, getCheckoutContext);
-  assert.notEqual(calls[0].clientRefId, calls[1].clientRefId);
+  assert.deepEqual(calls.map(call => call.clientRefId), ["enrollment-reference", "enrollment-reference"]);
   for (const key of ["mockApiBase", "mockVppOrigin", "agent_signature", "encrypted_instruction", "assuranceData"]) assert.equal(Object.hasOwn(calls[0], key), false);
 });
 
@@ -124,7 +124,7 @@ test("server-selected verification preserves merchant context and presentation",
 });
 
 test("enrollment retains the device ID for removal", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => Response.json({ data: { id: "token", attributes: { device_id: "device-123" } } }));
+  t.mock.method(globalThis, "fetch", async () => Response.json({ data: { id: "token", attributes: { client_ref_id: "enrollment-reference", device_id: "device-123" } } }));
   assert.equal((await enrollEuropeCard("card", "buyer@example.test")).deviceId, "device-123");
 });
 

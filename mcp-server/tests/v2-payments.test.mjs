@@ -10,7 +10,7 @@ const evidence = [{ verificationEntity: "10", verificationMethod: "23", methodRe
 function fixture({ unavailable = false, sessionPhase = "PAYMENT", autoInputs = true, unknownIssue = false } = {}) {
   const flows = new Map(); const requests = new Map(); const wallets = new Map(); const sessions = new Map(); const calls = [];
   requests.set("first", { id: "first", buyerId: "buyer", amount: 5, currency: "EUR", status: "pending", mandate: { quantity: 3, effectiveUntil: new Date(Date.now() + 600000).toISOString() } });
-  wallets.set("buyer", { buyerId: "buyer", cardId: "card", tokenId: "saved-token", visaFlow: "v2", status: "enrolled" });
+  wallets.set("buyer", { buyerId: "buyer", cardId: "card", tokenId: "saved-token", clientRefId: "enrollment-reference", visaFlow: "v2", status: "enrolled" });
   sessions.set("binding-first", { phase: sessionPhase, cardId: "card", tokenId: "saved-token", buyerId: "buyer", assuranceData: evidence });
   const ctx = { visaFlow: "v2", visaAgent: "synthetic-eu-agent", appBaseUrl: "https://localhost:4200", apiBaseUrl: "https://localhost:4200/api",
     defaultBuyerId: "buyer", defaultConsumerEmail: "buyer@example.test", defaultEnvironment: "local", openBrowser: () => false,
@@ -176,7 +176,7 @@ test("new enrollment retains provider consumer and verification facts without a 
   f.ctx.api = async (path, options) => {
     if (path === "/cards/card/agentic-tokens") {
       f.calls.push({ path, ...options });
-      return { data: { id: "new-token", attributes: { consumer_id: "new-consumer", device_id: "new-device",
+      return { data: { id: "new-token", attributes: { client_ref_id: "new-reference", consumer_id: "new-consumer", device_id: "new-device",
         cardholder_verification: "passkey", agentic_enrollment_required: false } } };
     }
     return original(path, options);
@@ -188,6 +188,7 @@ test("new enrollment retains provider consumer and verification facts without a 
   const issued = f.calls.find((c) => c.path.startsWith("/cryptograms?")).body.data.attributes;
   assert.equal(issued.consumer_id, "new-consumer");
   assert.equal(f.wallets.get("buyer").deviceId, "new-device");
+  assert.equal(f.wallets.get("buyer").clientRefId, "new-reference");
   assert.equal(f.calls.some((c) => c.path.startsWith("/intents?")), false);
 });
 
@@ -201,7 +202,7 @@ test("two independent EU purchases reuse the buyer's enrolled token and consumer
   f.ctx.api = async (path, options) => {
     if (path === enrollPath) {
       f.calls.push({ path, ...options });
-      return { data: { id: returnedToken, attributes: { consumer_id: returnedConsumer } } };
+      return { data: { id: returnedToken, attributes: { client_ref_id: "enrollment-reference", consumer_id: returnedConsumer } } };
     }
     const response = await api(path, options);
     if (path.startsWith("/cryptograms?")) {
@@ -268,7 +269,7 @@ test("the same buyer receives the same consumer identity on another card", async
       if (path === '/merchant/cards/buyer') return { cards: [{cardId}] };
       if (path === `/cards/${cardId}/agentic-tokens`) {
         identities.push(options.body.data.attributes.consumer_id);
-        return { data: { id: `token-${cardId}`, attributes: { consumer_id: identities.at(-1) } } };
+        return { data: { id: `token-${cardId}`, attributes: { client_ref_id: "enrollment-reference", consumer_id: identities.at(-1) } } };
       }
       return api(path, options);
     };
@@ -328,7 +329,7 @@ test("EU browser handoff keeps the selected merchant, purchase, and consumer sco
   const url = new URL(result.binding.url);
   assert.equal(url.pathname, "/binding.html");
   assert.deepEqual(Object.fromEntries(url.searchParams), {
-    sessionId: "binding-first", buyer_id: "buyer", cardId: "card", tokenId: "saved-token",
+    sessionId: "binding-first", buyer_id: "buyer", cardId: "card", tokenId: "saved-token", client_ref_id: "enrollment-reference",
     amount: "5", currency: "EUR", currency_code: "978", merchant_name: "Vellum",
     merchant_url: f.ctx.appBaseUrl, consumer_email: "selected@example.test", environment: "local", flow: "visa-v2-europe",
   });

@@ -148,6 +148,7 @@ async function acquireToken(ctx, args, flow) {
   const wallet = (await ctx.api(`/subscriptions/${encoded(flow.buyerId)}`)).subscription;
   if (wallet?.cardId === flow.cardId && wallet.tokenId && wallet.visaFlow === "v2") {
     flow.tokenId = wallet.tokenId;
+    flow.clientRefId = wallet.clientRefId;
     flow.consumerId = wallet.consumerId ?? null;
     flow.deviceId = wallet.deviceId ?? null;
     flow.cardholderVerification = wallet.cardholderVerification ?? null;
@@ -159,13 +160,14 @@ async function acquireToken(ctx, args, flow) {
     envelope("agentic_tokens", { consumer_email: args.consumerEmail || ctx.defaultConsumerEmail, consumer_id: consumerId }));
   if (!response?.data?.id) throw new Error("Visa enrollment returned no token identifier.");
   flow.tokenId = response.data.id;
+  flow.clientRefId = response.data.attributes?.client_ref_id;
   flow.consumerId = response.data.attributes?.consumer_id ?? null;
   flow.deviceId = response.data.attributes?.device_id ?? null;
   flow.cardholderVerification = response.data.attributes?.cardholder_verification ?? null;
   flow.agenticEnrollmentRequired = response.data.attributes?.agentic_enrollment_required ?? null;
   await ctx.api(`/subscriptions/${encoded(flow.buyerId)}`, { method: "POST", body: {
     cardId: flow.cardId, tokenId: flow.tokenId, visaFlow: "v2", status: "enrolled",
-    consumerId: flow.consumerId, deviceId: flow.deviceId, cardholderVerification: flow.cardholderVerification,
+    consumerId: flow.consumerId, clientRefId: flow.clientRefId, deviceId: flow.deviceId, cardholderVerification: flow.cardholderVerification,
     agenticEnrollmentRequired: flow.agenticEnrollmentRequired,
   } });
 }
@@ -174,9 +176,10 @@ async function acquireEvidence(ctx, args, pr, flow) {
   const id = `binding-${pr.id}`;
   const session = await ctx.api(`/sessions/${encoded(id)}`, { allow404: true });
   if (session) return paymentEvidence(session, flow);
+  if (!flow.clientRefId) throw new Error("The EU enrollment reference is missing. Start a fresh enrollment.");
   const url = new URL("/binding.html", ctx.appBaseUrl);
   url.search = new URLSearchParams({ sessionId: id, buyer_id: flow.buyerId, cardId: flow.cardId,
-    tokenId: flow.tokenId, amount: String(pr.amount), currency: pr.currency,
+    tokenId: flow.tokenId, client_ref_id: flow.clientRefId, amount: String(pr.amount), currency: pr.currency,
     currency_code: { USD: "840", EUR: "978", GBP: "826" }[pr.currency] || pr.currency,
     merchant_name: "Vellum", merchant_url: flow.merchantUrl, consumer_email: args.consumerEmail || ctx.defaultConsumerEmail,
     environment: ctx.defaultEnvironment, flow: "visa-v2-europe" });
@@ -241,7 +244,7 @@ async function finishV2Payment(ctx, args, pr, flow) {
   const proof = { ...pending(flow), cryptogramId: flow.cryptogramId, paymentCredential: flow.credential,
     confirmationId: flow.confirmationId, confirmationStatus: outcome.transaction_status,
     instructionStatus: flow.instructionStatus, mandateId: flow.mandateId, visaFlow: "v2",
-    consumerId: flow.consumerId, deviceId: flow.deviceId, cardholderVerification: flow.cardholderVerification,
+    consumerId: flow.consumerId, clientRefId: flow.clientRefId, deviceId: flow.deviceId, cardholderVerification: flow.cardholderVerification,
     agenticEnrollmentRequired: flow.agenticEnrollmentRequired, authorizationMandates: flow.authorizationMandates, mandateQuantity: flow.mandateQuantity, mandateUsed: used,
     intentExpiresAt: flow.intentExpiresAt, amount: pr.amount, currency: pr.currency,
     authorizedPerChargeAmount: flow.authorizedPerChargeAmount ?? pr.amount, completedAt: Date.now(),

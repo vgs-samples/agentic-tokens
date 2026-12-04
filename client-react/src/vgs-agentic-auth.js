@@ -1054,6 +1054,7 @@ class VgsAgenticAuth {
     this._verificationActive = false;
     this.accessToken = accessToken || null;
     this.clientRefId = clientRefId || crypto.randomUUID();
+    this._euBrowserSetup = /^56475345-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(this.clientRefId);
     this.timeout = timeout ?? DEFAULT_TIMEOUT_MS;
     this.verificationTimeout = verificationTimeout ?? DEFAULT_VERIFICATION_TIMEOUT_MS;
     this._europeTimeout = verificationTimeout ?? timeout;
@@ -1212,6 +1213,9 @@ class VgsAgenticAuth {
     try {
       const data = await this._createVisaSession(iframeEl, requestID, signal);
       const attestation = await this._attestVisaDevice(data, signal);
+      if (attestation.data.attributes.preparation === true && !this._euBrowserSetup) {
+        throw new VgsAgenticAuthError("Use the clientRefId returned by EU enrollment");
+      }
       if (attestation.data.attributes.preparation === true && (data.requestID !== requestID || data.result !== "COMPLETE"
         || !data.sessionContext?.secureToken || !data.browserData || !data.dfpSessionID)) {
         throw new VgsAgenticAuthError("Incomplete browser session context");
@@ -1232,7 +1236,7 @@ class VgsAgenticAuth {
     iframeEl = _createIframe(container, this._iframeOrigin, this._apiKey);
     try {
       const { requestID } = await ready;
-      if (typeof requestID !== "string" || !requestID) {
+      if (this._euBrowserSetup && (typeof requestID !== "string" || !requestID)) {
         throw new VgsAgenticAuthError("Missing browser session requestID");
       }
       return { iframeEl, requestID };
@@ -1244,13 +1248,14 @@ class VgsAgenticAuth {
 
   async _createVisaSession(iframeEl, requestID, signal) {
     const created = _waitForIframeMessage(this._iframeOrigin, "AUTH_SESSION_CREATED", this.timeout,
-      { signal, source: () => iframeEl.contentWindow, requestID, allowMissingRequestID: true });
+      { signal, source: () => iframeEl.contentWindow,
+        requestID: this._euBrowserSetup ? requestID : undefined, allowMissingRequestID: true });
     _sendIframeCommand(iframeEl, this._iframeOrigin, requestID, {
       type: "CREATE_AUTH_SESSION",
-      client: { id: this._apiKey },
+      ...(this._euBrowserSetup ? { client: { id: this._apiKey } } : {}),
     });
     const data = await created;
-    if (data.result && data.result !== "COMPLETE") {
+    if (this._euBrowserSetup && data.result && data.result !== "COMPLETE") {
       throw new VgsAgenticAuthError("Incomplete browser session context");
     }
     return data;
